@@ -12,6 +12,7 @@ let responses_and_scores =
 ;;
 
 let all graph =
+  let db = Explorer.load_db ~db_path:"./crystal.db" graph in
   let plots = Plots.create ~events:Crystal_2026.all ~responses_and_scores in
   let scores = Map.map responses_and_scores ~f:Responses_and_scores.scores in
   let standings =
@@ -25,7 +26,7 @@ let all graph =
   let plots = Plots.component plots graph in
   let explorer =
     Explorer.component
-      ~db_path:"./crystal.db"
+      ~db
       ~initial_query:
         {|SELECT
   name, sql
