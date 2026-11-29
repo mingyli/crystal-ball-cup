@@ -1,5 +1,7 @@
 ---
 title: Crystal Ball Cup 2025
+header-includes:
+  - '<link rel="icon" type="image/svg+xml" href="../favicon.svg" />'
 ---
 
 <link rel="preload" as="script" href="./main.bc.js">
