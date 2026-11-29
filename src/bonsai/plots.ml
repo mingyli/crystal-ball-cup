@@ -12,13 +12,13 @@ module Resolution = struct
   include Resolution
 
   let color = function
-    | Yes -> Colors.blue
-    | No -> Colors.orange
+    | Yes -> Colors.green
+    | No -> Colors.red
   ;;
 
   let accent_color = function
-    | Yes -> Colors.light_blue
-    | No -> Colors.light_orange
+    | Yes -> Colors.light_green
+    | No -> Colors.light_red
   ;;
 
   module Option = struct
@@ -236,8 +236,8 @@ let render_plots
       in
       let fill_color, line_color =
         match Event.resolution event with
-        | Some Yes -> Colors.very_light_blue, Colors.blue
-        | Some No -> Colors.very_light_orange, Colors.orange
+        | Some Yes -> Colors.very_light_green, Colors.green
+        | Some No -> Colors.very_light_red, Colors.red
         | None -> Colors.very_light_gray, Colors.gray
       in
       let plotly_data =
