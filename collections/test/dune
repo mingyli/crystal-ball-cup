@@ -1,6 +1,12 @@
 (library
  (name test_crystal_collections)
- (libraries core crystal crystal_2025 crystal_2026 textutils.ascii_table)
+ (libraries
+  core
+  crystal
+  crystal_2025
+  crystal_2026
+  crystal_2027
+  textutils.ascii_table)
  (inline_tests (deps))
  (preprocess
   (pps ppx_jane ppx_inline_test ppx_expect)))

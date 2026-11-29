@@ -31,6 +31,8 @@ MathJax = {
 
 [2026](./2026/)
 
+[2027](./2027/)
+
 ## Format
 
 You will be presented with a series of hypothetical events. For each event, you
