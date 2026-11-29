@@ -1,7 +1,5 @@
 ---
 title: Crystal Ball Cup
-header-includes:
-  - '<link rel="icon" type="image/svg+xml" href="./favicon.svg" />'
 ---
 
 <script type="text/javascript">
