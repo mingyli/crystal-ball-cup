@@ -7,6 +7,7 @@
   crystal
   crystal_2025
   crystal_2026
+  crystal_2027
   crystal_sqlite)
  (preprocess
   (pps ppx_jane)))

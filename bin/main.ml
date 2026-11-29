@@ -81,7 +81,7 @@ end
 
 let command =
   let collections : Collection.t list =
-    [ (module Crystal_2025); (module Crystal_2026) ]
+    [ (module Crystal_2025); (module Crystal_2026); (module Crystal_2027) ]
   in
   Command.group ~summary:"Crystal Ball Cup"
   @@ List.map collections ~f:(fun (module Collection) ->
