@@ -83,18 +83,30 @@ let execute_query db query set_results =
     set_results [ error ]
 ;;
 
+module Db_state = struct
+  type t =
+    | Loading
+    | Loaded of Crystal_sqljs.Db.t
+    | Error of Error.t
+  [@@deriving equal]
+end
+
 let load_db ~db_path graph =
-  let db, set_db = Bonsai.state None graph in
+  let db, set_db = Bonsai.state Db_state.Loading graph in
   let () =
     Bonsai.Edge.lifecycle
       ~on_activate:
         (let%map set_db = set_db in
          let (_promise : unit Promise.t) =
            let open Promise.Syntax in
-           let* db' = Crystal_sqljs.Db.load ~db_path in
+           let* db = Crystal_sqljs.Db.load ~db_path in
            (* We need the expert api here because we can't otherwise
               schedule the set_db effect from within this promise. *)
-           Effect.Expert.handle_non_dom_event_exn (set_db (Some db'));
+           Effect.Expert.handle_non_dom_event_exn
+             (set_db
+                (match db with
+                 | Ok db -> Loaded db
+                 | Error err -> Error err));
            Promise.resolve ()
          in
          Effect.Ignore)
@@ -109,13 +121,14 @@ let component ~db ~initial_query ?(interactive = true) graph =
   let () =
     Bonsai.Edge.on_change
       db
-      ~equal:[%equal: Crystal_sqljs.Db.t option]
+      ~equal:[%equal: Db_state.t]
       ~callback:
         (let%map set_results = set_results
          and query = query in
-         function
-         | None -> Effect.Ignore
-         | Some db -> execute_query db query set_results)
+         fun (db_state : Db_state.t) ->
+           match db_state with
+           | Loading | Error _ -> Effect.Ignore
+           | Loaded db -> execute_query db query set_results)
       graph
   in
   let%arr query = query
@@ -126,8 +139,12 @@ let component ~db ~initial_query ?(interactive = true) graph =
   let open Vdom in
   let rows = String.split_lines query |> List.length |> Int.max 1 in
   match db with
-  | None -> Node.div [ Node.text "Loading database..." ]
-  | Some db ->
+  | Loading -> Node.div [ Node.text "Loading database..." ]
+  | Error msg ->
+    Node.pre
+      ~attrs:[ {%css|color: red;|} ]
+      [ Node.text [%string "Failed to load database: %{Error.to_string_hum msg}"] ]
+  | Loaded db ->
     let textarea =
       Node.textarea
         ~attrs:
