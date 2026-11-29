@@ -83,10 +83,8 @@ let execute_query db query set_results =
     set_results [ error ]
 ;;
 
-let component ~db_path ~initial_query ?(interactive = true) graph =
+let load_db ~db_path graph =
   let db, set_db = Bonsai.state None graph in
-  let query, set_query = Bonsai.state initial_query graph in
-  let results, set_results = Bonsai.state [] graph in
   let () =
     Bonsai.Edge.lifecycle
       ~on_activate:
@@ -102,6 +100,12 @@ let component ~db_path ~initial_query ?(interactive = true) graph =
          Effect.Ignore)
       graph
   in
+  db
+;;
+
+let component ~db ~initial_query ?(interactive = true) graph =
+  let query, set_query = Bonsai.state initial_query graph in
+  let results, set_results = Bonsai.state [] graph in
   let () =
     Bonsai.Edge.on_change
       db
@@ -110,7 +114,7 @@ let component ~db_path ~initial_query ?(interactive = true) graph =
         (let%map set_results = set_results
          and query = query in
          function
-         | None -> Effect.print_s [%message "Database not loaded yet"]
+         | None -> Effect.Ignore
          | Some db -> execute_query db query set_results)
       graph
   in
@@ -122,7 +126,7 @@ let component ~db_path ~initial_query ?(interactive = true) graph =
   let open Vdom in
   let rows = String.split_lines query |> List.length |> Int.max 1 in
   match db with
-  | None -> Node.div [ Node.text "Database not loaded yet" ]
+  | None -> Node.div [ Node.text "Loading database..." ]
   | Some db ->
     let textarea =
       Node.textarea
