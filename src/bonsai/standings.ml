@@ -18,11 +18,45 @@ module Weight_by = struct
   ;;
 end
 
+module Respondent_series = struct
+  type t =
+    { display_name : string
+    ; total_score : float
+    ; cumulative_scores : float list
+    }
+
+  let display_name respondent =
+    let name =
+      match String.split respondent ~on:'@' with
+      | name :: _ -> name
+      | [] -> respondent
+    in
+    String.prefix name 10
+  ;;
+
+  let create ~events ~respondent ~scores =
+    let cumulative_scores =
+      0.
+      :: List.folding_map events ~init:0. ~f:(fun sum event ->
+        let event_score = Scores.event_score scores (Event.id event) in
+        let new_cumulative_score =
+          if Float.is_nan event_score then sum else sum +. event_score
+        in
+        new_cumulative_score, new_cumulative_score)
+    in
+    { display_name = display_name respondent
+    ; total_score = Scores.total scores
+    ; cumulative_scores
+    }
+  ;;
+end
+
 type t =
   { events : Event.t list
-  ; scores : (string, Scores.t) List.Assoc.t
+  ; series : Respondent_series.t list
+  ; min_finite_score : float
+  ; max_finite_score : float
   }
-[@@deriving fields]
 
 let sort_events events =
   List.sort events ~compare:(fun e1 e2 ->
@@ -32,69 +66,26 @@ let sort_events events =
 
 let create events scores =
   let events = sort_events events in
-  let scores =
-    String.Map.map_keys_exn scores ~f:(fun respondent ->
-      let respondent =
-        match String.split respondent ~on:'@' with
-        | name :: _ -> name
-        | _ -> respondent
-      in
-      String.prefix respondent 10)
+  let series =
+    scores
     |> Map.to_alist
     |> List.sort ~compare:(fun (_, a) (_, b) ->
-      let a = Scores.total a in
-      let b = Scores.total b in
-      Comparable.reverse [%compare: float] a b)
+      Comparable.reverse [%compare: float] (Scores.total a) (Scores.total b))
+    |> List.map ~f:(fun (respondent, scores) ->
+      Respondent_series.create ~events ~respondent ~scores)
   in
-  { events; scores }
-;;
-
-let cumulative_scores t =
-  let scores, events =
-    let scores =
-      List.Assoc.map t.scores ~f:(fun scores ->
-        0.
-        :: (t.events
-            |> List.folding_map ~init:0. ~f:(fun sum event ->
-              let event_id = Event.id event in
-              let event_score = Scores.event_score scores event_id in
-              let new_cumulative_score =
-                if Float.is_nan event_score then sum else sum +. event_score
-              in
-              new_cumulative_score, new_cumulative_score)))
-    in
-    scores, t.events
+  let finite_scores =
+    List.concat_map series ~f:(fun { Respondent_series.cumulative_scores; _ } ->
+      List.filter cumulative_scores ~f:Float.is_finite)
   in
-  scores, events
-;;
-
-let min_finite_score t =
-  let cumulative_scores, _ = cumulative_scores t in
   let min_finite_score =
-    cumulative_scores
-    |> List.map ~f:snd
-    |> List.concat
-    |> List.filter ~f:Float.is_finite
-    |> List.min_elt ~compare:Float.compare
-    |> Option.value ~default:0.
+    List.min_elt finite_scores ~compare:Float.compare |> Option.value ~default:0.
   in
-  min_finite_score
-;;
-
-let max_finite_score t =
-  let cumulative_scores, _ = cumulative_scores t in
-  let max_score =
-    cumulative_scores
-    |> List.map ~f:snd
-    |> List.concat
-    |> List.filter ~f:Float.is_finite
-    |> List.max_elt ~compare:Float.compare
-    |> Option.value ~default:0.
+  let max_finite_score =
+    List.max_elt finite_scores ~compare:Float.compare |> Option.value ~default:0.
   in
-  max_score
+  { events; series; min_finite_score; max_finite_score }
 ;;
-
-let total_scores t = List.Assoc.map t.scores ~f:Scores.total
 
 let hover_text ~respondent ~date ~label =
   let date = date |> Option.value_map ~default:"" ~f:Date.to_string in
@@ -125,11 +116,9 @@ let component ~start_date ~end_date events scores graph =
     (* TODO: When we upgrade bonsai, [sync_with] should return unit and we can delete this line. *)
     Bonsai.( *> ) sync_with radio
   in
-  let t = create events scores in
-  let total_scores = total_scores t in
-  let cumulative_scores, sorted_events = cumulative_scores t in
-  let min_finite_score = min_finite_score t in
-  let max_finite_score = max_finite_score t in
+  let { events = sorted_events; series; min_finite_score; max_finite_score } =
+    create events scores
+  in
   let () =
     Bonsai.Edge.on_change
       ~equal:[%equal: Weight_by.t]
@@ -138,65 +127,76 @@ let component ~start_date ~end_date events scores graph =
         (let%arr () = return () in
          fun weight_by ->
            let plotly_data =
-             List.map total_scores ~f:(fun (respondent, score) ->
-               let respondent_scores =
-                 List.Assoc.find_exn cumulative_scores respondent ~equal:[%equal: string]
-               in
-               let x_axis_values, y_axis_values, text_values =
-                 match weight_by with
-                 | Weight_by.Event ->
-                   let x = "" :: List.map sorted_events ~f:Event.label in
-                   let y = respondent_scores in
-                   let text =
-                     ""
-                     :: List.map sorted_events ~f:(fun e ->
-                       hover_text ~respondent ~date:(Event.date e) ~label:(Event.label e))
-                   in
-                   x, y, text
-                 | Weight_by.Date ->
-                   let scores_for_events =
-                     List.zip_exn sorted_events (List.tl_exn respondent_scores)
-                   in
-                   let dated_scores =
-                     List.filter_map scores_for_events ~f:(fun (event, score) ->
-                       Option.map (Event.date event) ~f:(fun date -> date, score, event))
-                   in
-                   let x =
-                     Date.to_string start_date
-                     :: List.map dated_scores ~f:(fun (d, _, _) -> Date.to_string d)
-                   in
-                   let y =
-                     List.hd_exn respondent_scores
-                     :: List.map dated_scores ~f:(fun (_, s, _) -> s)
-                   in
-                   let text =
-                     ""
-                     :: List.map dated_scores ~f:(fun (date, _, event) ->
-                       hover_text ~respondent ~date:(Some date) ~label:(Event.label event))
-                   in
-                   x, y, text
-               in
-               let trace : Crystal_plotly.Data.Line.t =
-                 { x =
-                     Array.of_list
-                       (List.map x_axis_values ~f:(fun s ->
-                          Crystal_plotly.Float_or_string.String s))
-                 ; y = Array.of_list y_axis_values
-                 ; type_ = "scatter"
-                 ; mode = "lines"
-                 ; name =
-                     [%string "%{respondent}: %{Float.to_string_hum ~decimals:2 score}"]
-                 ; line =
-                     { color = None
-                     ; width = 1
-                     ; shape = Some "spline"
-                     ; smoothing = Some 0.3
-                     }
-                 ; hovertemplate = Some "%{text}<extra></extra>"
-                 ; text = Some (Array.of_list text_values)
-                 }
-               in
-               Crystal_plotly.Data.Line trace)
+             List.map
+               series
+               ~f:
+                 (fun
+                   { Respondent_series.display_name = respondent
+                   ; total_score = score
+                   ; cumulative_scores = respondent_scores
+                   }
+                 ->
+                 let x_axis_values, y_axis_values, text_values =
+                   match weight_by with
+                   | Weight_by.Event ->
+                     let x = "" :: List.map sorted_events ~f:Event.label in
+                     let y = respondent_scores in
+                     let text =
+                       ""
+                       :: List.map sorted_events ~f:(fun e ->
+                         hover_text
+                           ~respondent
+                           ~date:(Event.date e)
+                           ~label:(Event.label e))
+                     in
+                     x, y, text
+                   | Weight_by.Date ->
+                     let scores_for_events =
+                       List.zip_exn sorted_events (List.tl_exn respondent_scores)
+                     in
+                     let dated_scores =
+                       List.filter_map scores_for_events ~f:(fun (event, score) ->
+                         Option.map (Event.date event) ~f:(fun date -> date, score, event))
+                     in
+                     let x =
+                       Date.to_string start_date
+                       :: List.map dated_scores ~f:(fun (d, _, _) -> Date.to_string d)
+                     in
+                     let y =
+                       List.hd_exn respondent_scores
+                       :: List.map dated_scores ~f:(fun (_, s, _) -> s)
+                     in
+                     let text =
+                       ""
+                       :: List.map dated_scores ~f:(fun (date, _, event) ->
+                         hover_text
+                           ~respondent
+                           ~date:(Some date)
+                           ~label:(Event.label event))
+                     in
+                     x, y, text
+                 in
+                 let trace : Crystal_plotly.Data.Line.t =
+                   { x =
+                       Array.of_list
+                         (List.map x_axis_values ~f:(fun s ->
+                            Crystal_plotly.Float_or_string.String s))
+                   ; y = Array.of_list y_axis_values
+                   ; type_ = "scatter"
+                   ; mode = "lines"
+                   ; name =
+                       [%string "%{respondent}: %{Float.to_string_hum ~decimals:2 score}"]
+                   ; line =
+                       { color = None
+                       ; width = 1
+                       ; shape = Some "spline"
+                       ; smoothing = Some 0.3
+                       }
+                   ; hovertemplate = Some "%{text}<extra></extra>"
+                   ; text = Some (Array.of_list text_values)
+                   }
+                 in
+                 Crystal_plotly.Data.Line trace)
            in
            let layout =
              let y_range =
