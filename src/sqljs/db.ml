@@ -40,11 +40,12 @@ let fetch (url : string) : 'a Js.t =
   Js.Unsafe.fun_call (Js.Unsafe.js_expr "fetch") [| Js.Unsafe.inject (Js.string url) |]
 ;;
 
-let of_js_promise (p : 'a Js.t) : 'a Promise.t =
+let of_js_promise (p : 'a Js.t) : 'a Or_error.t Promise.t =
   Promise.make (fun ~resolve ~reject:_ ->
-    let then_ (x : 'a) = resolve x in
-    let catch (_e : exn) = () in
-    (* Ignore errors for now *)
+    let then_ (x : 'a) = resolve (Ok x) in
+    let catch (err : Js.Unsafe.any) =
+      resolve (Error (Error.of_string (Table.any_to_string_fallback err)))
+    in
     (Js.Unsafe.coerce p)##then_ (Js.wrap_callback then_) (Js.wrap_callback catch))
 ;;
 
@@ -56,13 +57,28 @@ let load ~db_path =
           [%string "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/%{file}"])
     }
   in
-  let* sql_constructor = of_js_promise (Sqljs.init config) in
-  let* response = of_js_promise (fetch db_path) in
-  let* buffer = of_js_promise response##arrayBuffer in
-  let db_uint8_array = new%js Typed_array.uint8Array_fromBuffer buffer in
-  let constr = sql_constructor##.Database in
-  let db = new%js constr db_uint8_array in
-  Promise.return db
+  let sql_promise = of_js_promise (Sqljs.init config) in
+  let fetch_promise = of_js_promise (fetch db_path) in
+  let* sql_constructor = sql_promise in
+  let* response = fetch_promise in
+  match Or_error.both sql_constructor response with
+  | Error _ as err -> Promise.return err
+  | Ok (sql_constructor, response) ->
+    if not (Js.to_bool response##.ok)
+    then (
+      let status : int = response##.status in
+      Promise.return
+        (Or_error.error_s
+           [%message "Failed to fetch database" (db_path : string) (status : int)]))
+    else
+      let* buffer = of_js_promise response##arrayBuffer in
+      (match buffer with
+       | Error _ as err -> Promise.return err
+       | Ok buffer ->
+         let db_uint8_array = new%js Typed_array.uint8Array_fromBuffer buffer in
+         let constr = sql_constructor##.Database in
+         let db = new%js constr db_uint8_array in
+         Promise.return (Ok db))
 ;;
 
 let exec (t : t) query : Table.t list =

@@ -10,6 +10,7 @@
   crystal
   crystal_plotly
   crystal_sqljs
+  promise_jsoo
   js_of_ocaml)
  (preprocess
   (pps ppx_jane ppx_typed_fields ppx_css bonsai.ppx_bonsai js_of_ocaml-ppx)))

@@ -1,8 +1,9 @@
+open! Core
 open! Js_of_ocaml
 
 type t [@@deriving equal]
 
-val load : db_path:string -> t Promise.t
+val load : db_path:string -> t Or_error.t Promise.t
 
 module Table : sig
   type t
