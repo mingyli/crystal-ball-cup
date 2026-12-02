@@ -51,11 +51,14 @@ let all =
         "The mission concluded with a splashdown in the Pacific at 5:07 p.m. PDT on \
          April 10, 2026. The crew set a new record for the farthest distance humans have \
          traveled from Earth, reaching 252,756 miles."
-    ; pending
+    ; yes
         "stan"
         "A participant is a Top 0.05% Stan"
         "At least one participant is notified in their Spotify Wrapped that they are in \
          the Top 0.05% (or higher) of listeners for a specific artist."
+        "2026-12-02"
+        "Some participants were Top 0.05% stans in their Spotify Wrapped. Sambhav was a \
+         top fan for Mallrat and Fetty Wap."
     ; pending
         "avengers"
         "Avengers: Doomsday opens to $250M Domestic"

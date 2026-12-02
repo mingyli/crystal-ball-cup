@@ -61,11 +61,11 @@ let%expect_test _ =
     │    │                │                          │                │            │            │  Earth, reaching 252,756 │
     │    │                │                          │                │            │            │  miles.                  │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 5  │ A participant  │ At least one participant │ stan           │            │            │                          │
-    │    │ is a Top 0.05% │  is notified in their Sp │                │            │            │                          │
-    │    │  Stan          │ otify Wrapped that they  │                │            │            │                          │
-    │    │                │ are in the Top 0.05% (or │                │            │            │                          │
-    │    │                │  higher) of listeners fo │                │            │            │                          │
+    │ 5  │ A participant  │ At least one participant │ stan           │ Yes        │ 2026-12-02 │ Some participants were T │
+    │    │ is a Top 0.05% │  is notified in their Sp │                │            │            │ op 0.05% stans in their  │
+    │    │  Stan          │ otify Wrapped that they  │                │            │            │ Spotify Wrapped. Sambhav │
+    │    │                │ are in the Top 0.05% (or │                │            │            │  was a top fan for Mallr │
+    │    │                │  higher) of listeners fo │                │            │            │ at and Fetty Wap.        │
     │    │                │ r a specific artist.     │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
     │ 6  │ Avengers: Doom │ The film Avengers: Dooms │ avengers       │            │            │                          │
