@@ -141,6 +141,29 @@ let create_resolutions_checkboxes which_resolutions set_which_resolutions graph 
   Bonsai.( *> ) sync_with checkboxes
 ;;
 
+let query_box_selected_item_attr = {%css| background-color: %{Colors.light_gray}; |}
+
+let query_box_list_container_attr =
+  {%css|
+    background: %{Colors.white};
+    border: solid 1px %{Colors.black};
+    padding: 5px;
+    z-index: 9999;
+  |}
+;;
+
+let query_box_base_input_attrs ~placeholder_text =
+  [ Vdom.Attr.placeholder placeholder_text
+  ; {%css| width: 100%; box-sizing: border-box; |}
+  ; Vdom.Attr.on_focus (fun event ->
+      Effect.of_sync_fun
+        (fun event ->
+           Js.Opt.iter event##.target (fun target ->
+             Js.Opt.iter (Dom_html.CoerceTo.input target) (fun input -> input##select)))
+        event)
+  ]
+;;
+
 let create_query_box
       (type a cmp)
       (module M : Bonsai.Comparator with type t = a and type comparator_witness = cmp)
@@ -153,30 +176,15 @@ let create_query_box
   Query_box.stringable
     ~filter_strategy:Fuzzy_search_and_score
     ~on_select:set_state
-    ~selected_item_attr:(return {%css| background-color: %{Colors.light_gray}; |})
-    ~extra_list_container_attr:
-      (return
-         {%css|
-        background: %{Colors.white};
-        border: solid 1px %{Colors.black};
-        padding: 5px;
-        z-index: 9999;
-      |})
+    ~selected_item_attr:(return query_box_selected_item_attr)
+    ~extra_list_container_attr:(return query_box_list_container_attr)
     ~extra_input_attr:
       (let%arr set_state = set_state in
        Vdom.Attr.many
-         [ Vdom.Attr.placeholder placeholder_text
-         ; {%css| width: 100%; box-sizing: border-box; |}
-         ; Vdom.Attr.on_change (fun _event value ->
-             if String.is_empty value then set_state default_value else Effect.Ignore)
-         ; Vdom.Attr.on_focus (fun event ->
-             Effect.of_sync_fun
-               (fun event ->
-                  Js.Opt.iter event##.target (fun target ->
-                    Js.Opt.iter (Dom_html.CoerceTo.input target) (fun input ->
-                      input##select)))
-               event)
-         ])
+         (query_box_base_input_attrs ~placeholder_text
+          @ [ Vdom.Attr.on_change (fun _event value ->
+                if String.is_empty value then set_state default_value else Effect.Ignore)
+            ]))
     ~extra_attr:(return Style.query_box_item)
     ~modify_input_on_select:(return `Autocomplete)
     (module M)
