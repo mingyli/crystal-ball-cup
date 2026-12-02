@@ -1,5 +1,7 @@
 open! Core
-include Collection_intf
+open Collection_intf
+
+module type S = S
 
 type t = (module S)
 

@@ -1,5 +1,6 @@
 (library
  (name crystal)
+ (modules_without_implementation collection_intf)
  (libraries core caqti csv)
  (preprocess
   (pps ppx_jane)))
