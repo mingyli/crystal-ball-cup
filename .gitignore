@@ -54,3 +54,5 @@ _build/
 *.mly.d
 *.native
 *.byte
+*.bc.js
+*.bc *.js
