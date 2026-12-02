@@ -19,3 +19,4 @@ val very_light_red : string
 val very_light_orange : string
 val very_light_gray : string
 val transparent : string
+val highlight_color : int -> string

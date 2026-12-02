@@ -21,3 +21,23 @@ let very_light_red = "rgba(220, 38, 38, 0.15)"
 let very_light_orange = "rgba(255, 165, 0, 0.1)"
 let very_light_gray = "rgba(156, 163, 175, 0.12)"
 let transparent = "rgba(0, 0, 0, 0)"
+
+let highlight_palette =
+  [| "#2563eb"
+   ; "#9333ea"
+   ; "#d97706"
+   ; "#0891b2"
+   ; "#db2777"
+   ; "#7c2d12"
+   ; "#4f46e5"
+   ; "#1e293b"
+  |]
+;;
+
+let highlight_color index =
+  if index < Array.length highlight_palette
+  then highlight_palette.(index)
+  else (
+    let hue = Float.mod_float (Float.of_int index *. 137.508) 360. in
+    sprintf "hsl(%.0f, 68%%, 42%%)" hue)
+;;

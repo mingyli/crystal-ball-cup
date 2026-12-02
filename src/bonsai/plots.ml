@@ -85,6 +85,15 @@ module Style =
         justify-content: center;
       }
 
+      .selected-respondents-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0 0 0.75rem 0;
+        padding: 0 0.5rem;
+      }
+
       @media (max-width: 768px) {
         .plots-container {
           display: flex;
@@ -228,7 +237,7 @@ let render_plots
       t
       (which_resolutions : Resolution.Option.Set.t)
       (which_events : Which_events.t)
-      (which_respondents : Which_respondents.t)
+      (selected_respondents : string list)
   =
   let events_to_plot =
     match which_events with
@@ -264,56 +273,86 @@ let render_plots
             ; points = false
             }
         in
-        let scatter : Crystal_plotly.Data.t =
-          match which_respondents with
-          | None ->
-            Scatter
-              { x = responses
-              ; y = Array.map responses ~f:(fun _ -> "")
-              ; type_ = "scatter"
-              ; mode = "markers"
-              ; text = Array.of_list (respondents t)
-              ; customdata =
-                  Array.map responses ~f:(fun p ->
-                    let prediction = sprintf "%.2f" p in
-                    Crystal_plotly.Data.Scatter.{ prediction })
-              ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
-              ; marker =
-                  { size = 10
-                  ; color = Array.map responses ~f:(Fn.const Colors.very_light_gray)
-                  }
-              ; fill = None
-              ; fillcolor = None
-              ; line = None
-              }
-          | One selected_respondent ->
-            let respondents, responses =
-              Array.zip_exn (respondents t |> Array.of_list) responses
-              |> Array.filter_map ~f:(fun (respondent, response) ->
-                if String.equal respondent selected_respondent
-                then Some (respondent, response)
-                else None)
-              |> Array.unzip
+        let scatters : Crystal_plotly.Data.t list =
+          match selected_respondents with
+          | [] ->
+            [ Scatter
+                { x = responses
+                ; y = Array.map responses ~f:(fun _ -> "")
+                ; type_ = "scatter"
+                ; mode = "markers"
+                ; text = Array.of_list (respondents t)
+                ; customdata =
+                    Array.map responses ~f:(fun p ->
+                      let prediction = sprintf "%.2f" p in
+                      Crystal_plotly.Data.Scatter.{ prediction })
+                ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
+                ; marker =
+                    { size = 10
+                    ; color = Array.map responses ~f:(Fn.const Colors.very_light_gray)
+                    }
+                ; fill = None
+                ; fillcolor = None
+                ; line = None
+                }
+            ]
+          | selected ->
+            let selected_points =
+              List.filter_mapi selected ~f:(fun color_idx respondent ->
+                let open Option.Let_syntax in
+                let%bind resp_data = Map.find t.responses_and_scores respondent in
+                let%map prob =
+                  Map.find
+                    (resp_data
+                     |> Responses_and_scores.responses
+                     |> Responses.probabilities)
+                    (Event.id event)
+                in
+                respondent, color_idx, Probability.to_float prob)
             in
-            let colors = Array.map responses ~f:(Fn.const Colors.burgundy) in
-            Scatter
-              { x = responses
-              ; y = Array.map responses ~f:(fun _ -> "")
-              ; type_ = "scatter"
-              ; mode = "markers"
-              ; text = respondents
-              ; customdata =
-                  Array.map responses ~f:(fun p ->
-                    let prediction = sprintf "%.2f" p in
-                    Crystal_plotly.Data.Scatter.{ prediction })
-              ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
-              ; marker = { size = 10; color = colors }
-              ; fill = None
-              ; fillcolor = None
-              ; line = None
-              }
+            let grouped_by_x =
+              List.fold
+                selected_points
+                ~init:Float.Map.empty
+                ~f:(fun acc (respondent, color_idx, p) ->
+                  Map.add_multi acc ~key:p ~data:(respondent, color_idx))
+            in
+            (* Draw tied predictions as concentric rings (largest underneath,
+               smallest on top) so every participant's color stays visible, with
+               a combined hover label listing all tied participants. *)
+            let sized_traces =
+              Map.fold grouped_by_x ~init:[] ~f:(fun ~key:p ~data:entries acc ->
+                let entries = List.rev entries in
+                let count = List.length entries in
+                let hover_names = List.map entries ~f:fst |> String.concat ~sep:", " in
+                let prediction = sprintf "%.2f" p in
+                List.mapi entries ~f:(fun i (_respondent, color_idx) ->
+                  let ring_rank = Int.min (count - 1 - i) 4 in
+                  let size = 10 + (ring_rank * 4) in
+                  let trace : Crystal_plotly.Data.t =
+                    Scatter
+                      { x = [| p |]
+                      ; y = [| "" |]
+                      ; type_ = "scatter"
+                      ; mode = "markers"
+                      ; text = [| hover_names |]
+                      ; customdata = [| Crystal_plotly.Data.Scatter.{ prediction } |]
+                      ; hovertemplate =
+                          "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
+                      ; marker = { size; color = [| Colors.highlight_color color_idx |] }
+                      ; fill = None
+                      ; fillcolor = None
+                      ; line = None
+                      }
+                  in
+                  size, trace)
+                @ acc)
+            in
+            sized_traces
+            |> List.sort ~compare:(fun (s1, _) (s2, _) -> Int.compare s2 s1)
+            |> List.map ~f:snd
         in
-        [ violin; scatter ]
+        violin :: scatters
       in
       let layout : Crystal_plotly.Layout.t =
         let layout_height, layout_margin =
@@ -359,9 +398,6 @@ let component (t : t) graph =
     Bonsai.state Resolution.Option.(Set.of_list all) graph
   in
   let which_events, set_which_events = Bonsai.state Which_events.All graph in
-  let which_respondents, set_which_respondents =
-    Bonsai.state Which_respondents.None graph
-  in
   let checkboxes_which_resolutions =
     create_resolutions_checkboxes which_resolutions set_which_resolutions graph
   in
@@ -380,32 +416,96 @@ let component (t : t) graph =
            | One event -> Event.short event))
       graph
   in
+  let render_respondent_pill =
+    return (fun ~index respondent ~remove ->
+      let open Vdom in
+      let color = Colors.highlight_color index in
+      Node.span
+        ~attrs:
+          [ {%css|
+              display: inline-flex;
+              align-items: center;
+              gap: 0.4rem;
+              padding: 0.2em 0.55em;
+              border-radius: 1em;
+              font-size: 0.8em;
+              background-color: %{Colors.white};
+              border: 1.5px solid %{color};
+              color: %{Colors.black};
+              line-height: 1.2;
+            |}
+          ; Attr.tabindex 0
+          ; Attr.on_keyup (fun ev ->
+              match Dom_html.Keyboard_code.of_event ev with
+              | Backspace | Delete -> remove
+              | _ -> Effect.Ignore)
+          ]
+        [ Node.span
+            ~attrs:
+              [ {%css|
+                  width: 0.6em;
+                  height: 0.6em;
+                  border-radius: 50%;
+                  background-color: %{color};
+                  display: inline-block;
+                  flex-shrink: 0;
+                |}
+              ]
+            []
+        ; Node.span [ Node.text respondent ]
+        ; Node.button
+            ~attrs:
+              [ {%css|
+                  background: none;
+                  border: none;
+                  padding: 0 0.1em;
+                  margin: 0;
+                  cursor: pointer;
+                  font-size: 1em;
+                  line-height: 1;
+                  color: %{Colors.dark_gray};
+
+                  &:hover {
+                    color: %{Colors.black};
+                  }
+                |}
+              ; Attr.type_ "button"
+              ; Attr.title [%string "Remove %{respondent}"]
+              ; Attr.on_click (fun _ -> remove)
+              ]
+            [ Node.text "×" ]
+        ])
+  in
   let query_box_which_respondents =
-    create_query_box
-      (module Which_respondents)
-      ~set_state:set_which_respondents
-      ~placeholder_text:"No respondent highlighted"
-      ~default_value:None
-      ~items:
-        (let%arr () = return () in
-         Which_respondents.None :: List.map (respondents t) ~f:Which_respondents.one
-         |> Which_respondents.Set.of_list
-         |> Which_respondents.Map.of_key_set ~f:(function
-           | None -> "No respondent highlighted"
-           | One respondent -> respondent))
+    Query_box_multi.stringable
+      (module String)
+      ~selected_item_attr:(return query_box_selected_item_attr)
+      ~extra_list_container_attr:(return query_box_list_container_attr)
+      ~extra_input_attr:
+        (return
+           (Vdom.Attr.many
+              (query_box_base_input_attrs ~placeholder_text:"Highlight participants")))
+      ~extra_attr:(return Style.query_box_item)
+      ~render_pill:render_respondent_pill
+      ~filter_strategy:Fuzzy_search_and_score
+      (return (respondents t |> List.map ~f:(fun r -> r, r) |> String.Map.of_alist_exn))
       graph
+  in
+  let selected_respondents =
+    let%arr qb = query_box_which_respondents in
+    Query_box_multi.selected_order qb
   in
   let () =
     Bonsai.Edge.on_change
-      ~equal:[%equal: Resolution.Option.Set.t * Which_events.t * Which_respondents.t]
+      ~equal:[%equal: Resolution.Option.Set.t * Which_events.t * string list]
       (let%arr which_resolutions = which_resolutions
        and which_events = which_events
-       and which_respondents = which_respondents in
-       which_resolutions, which_events, which_respondents)
+       and selected_respondents = selected_respondents in
+       which_resolutions, which_events, selected_respondents)
       ~callback:
         (let%arr () = return () in
-         fun (which_resolutions, which_events, which_respondents) ->
-           render_plots t which_resolutions which_events which_respondents)
+         fun (which_resolutions, which_events, selected_respondents) ->
+           render_plots t which_resolutions which_events selected_respondents)
       graph
   in
   let open Vdom in
@@ -557,17 +657,53 @@ let component (t : t) graph =
               []
           ])
   in
+  let selected_respondents_view =
+    let%arr qb = query_box_which_respondents in
+    match Query_box_multi.selected_order qb with
+    | [] -> Node.div []
+    | selected ->
+      let clear_button =
+        if List.length selected > 1
+        then
+          [ Node.button
+              ~attrs:
+                [ {%css|
+                    background: none;
+                    border: none;
+                    padding: 0.2em 0.4em;
+                    cursor: pointer;
+                    font-size: 0.8em;
+                    color: %{Colors.dark_gray};
+                    text-decoration: underline;
+
+                    &:hover {
+                      color: %{Colors.black};
+                    }
+                  |}
+                ; Attr.type_ "button"
+                ; Attr.on_click (fun _ -> Query_box_multi.clear qb)
+                ]
+              [ Node.text "Clear all" ]
+          ]
+        else []
+      in
+      Node.div
+        ~attrs:[ Style.selected_respondents_bar ]
+        (Query_box_multi.pills qb @ clear_button)
+  in
   let%arr plots = plots
   and query_box_which_events = query_box_which_events
   and query_box_which_respondents = query_box_which_respondents
-  and checkboxes_which_resolutions = checkboxes_which_resolutions in
+  and checkboxes_which_resolutions = checkboxes_which_resolutions
+  and selected_respondents_view = selected_respondents_view in
   Node.div
     [ Node.div
         ~attrs:[ Style.query_box_container ]
         [ Form.view checkboxes_which_resolutions
         ; Query_box.view query_box_which_events
-        ; Query_box.view query_box_which_respondents
+        ; Query_box_multi.input_view query_box_which_respondents
         ]
+    ; selected_respondents_view
     ; Node.div plots ~attrs:[ {%css| width: 100%; |} ]
     ]
 ;;
