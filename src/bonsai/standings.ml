@@ -246,7 +246,7 @@ let component ~start_date ~end_date events scores graph =
              layout
            in
            let config : Crystal_plotly.Config.t =
-             { display_mode_bar = false; displaylogo = false }
+             { display_mode_bar = false; displaylogo = false; responsive = true }
            in
            Effect.of_sync_fun
              (fun () ->
