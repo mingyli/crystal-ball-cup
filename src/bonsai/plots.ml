@@ -208,7 +208,7 @@ let render_plot div_id plotly_data layout =
          (Dom_html.getElementById_exn div_id)
          plotly_data
          layout
-         { display_mode_bar = false; displaylogo = false })
+         { display_mode_bar = false; displaylogo = false; responsive = true })
     ()
 ;;
 
