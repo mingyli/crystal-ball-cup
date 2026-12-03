@@ -204,11 +204,13 @@ let create_query_box
 let render_plot div_id plotly_data layout =
   Effect.of_sync_fun
     (fun () ->
-       Crystal_plotly.Plotly.react
-         (Dom_html.getElementById_exn div_id)
-         plotly_data
-         layout
-         { display_mode_bar = false; displaylogo = false; responsive = true })
+       Option.iter (Dom_html.getElementById_opt div_id) ~f:(fun el ->
+         Js.Opt.iter (Dom_html.CoerceTo.div el) (fun div ->
+           Crystal_plotly.Plotly.react
+             div
+             plotly_data
+             layout
+             { display_mode_bar = false; displaylogo = false; responsive = true })))
     ()
 ;;
 
@@ -368,28 +370,29 @@ let render_event_plot t event ~div_id ~single_view (selected_respondents : strin
   render_plot div_id plotly_data layout
 ;;
 
-let render_plots
+let plot_div_component
       t
-      (which_resolutions : Resolution.Option.Set.t)
-      (which_events : Which_events.t)
-      (selected_respondents : string list)
+      ~(div_id : string Bonsai.t)
+      ~single_view
+      ~extra_attrs
+      (event : Event.t Bonsai.t)
+      (selected_respondents : string list Bonsai.t)
+      graph
   =
-  let events_to_plot, single_view =
-    match which_events with
-    | All ->
-      ( List.filter t.events ~f:(fun event ->
-          Set.mem which_resolutions (Event.resolution event))
-      , false )
-    | One event -> [ event ], true
+  let () =
+    Bonsai.Edge.on_change
+      ~equal:[%equal: string * Event.t * string list]
+      (let%arr div_id = div_id
+       and event = event
+       and selected_respondents = selected_respondents in
+       div_id, event, selected_respondents)
+      ~callback:
+        (Bonsai.return (fun (div_id, event, selected_respondents) ->
+           render_event_plot t event ~div_id ~single_view selected_respondents))
+      graph
   in
-  let effects =
-    List.map events_to_plot ~f:(fun event ->
-      let div_id =
-        if single_view then "plot-single" else [%string "plot-%{Event.id event#Event_id}"]
-      in
-      render_event_plot t event ~div_id ~single_view selected_respondents)
-  in
-  Effect.all_unit effects
+  let%arr div_id = div_id in
+  Vdom.Node.div ~attrs:(Vdom.Attr.id div_id :: extra_attrs) []
 ;;
 
 let component (t : t) graph =
@@ -493,19 +496,6 @@ let component (t : t) graph =
   let selected_respondents =
     let%arr qb = query_box_which_respondents in
     Query_box_multi.selected_order qb
-  in
-  let () =
-    Bonsai.Edge.on_change
-      ~equal:[%equal: Resolution.Option.Set.t * Which_events.t * string list]
-      (let%arr which_resolutions = which_resolutions
-       and which_events = which_events
-       and selected_respondents = selected_respondents in
-       which_resolutions, which_events, selected_respondents)
-      ~callback:
-        (let%arr () = return () in
-         fun (which_resolutions, which_events, selected_respondents) ->
-           render_plots t which_resolutions which_events selected_respondents)
-      graph
   in
   let open Vdom in
   let render_resolution_chip resolution =
@@ -627,40 +617,69 @@ let component (t : t) graph =
       ]
   in
   let plots =
-    let%arr which_events = which_events
-    and set_which_events = set_which_events
-    and query_box_which_events = query_box_which_events
-    and which_resolutions = which_resolutions in
-    (* Note: Virtual DOM diffing matches children by index position between views
-       and events. The outer container in both `All` and `One` views must maintain
-       the plot div as the third child (index 2). Any additional content in `One`
-       view (such as outcome details) should be nested inside preceding children
-       so the top-level child count remains constant at 3 children. *)
-    match which_events with
+    match%sub which_events with
     | One event ->
-      let precise_and_outcome =
-        Node.div
-          [ Node.div [ Node.text (Event.precise event) ]; render_outcome_details event ]
+      let plot_div =
+        plot_div_component
+          t
+          ~div_id:(Bonsai.return "plot-single")
+          ~single_view:true
+          ~extra_attrs:[]
+          event
+          selected_respondents
+          graph
       in
+      let%arr event = event
+      and plot_div = plot_div in
       [ Node.div
-          ~attrs:[]
-          [ precise_and_outcome
-          ; Node.div []
-          ; Node.div ~attrs:[ Attr.id "plot-single" ] []
+          [ Node.div [ Node.text (Event.precise event) ]
+          ; render_outcome_details event
+          ; plot_div
           ]
       ]
     | All ->
       let events_in_view =
-        List.filter (events t) ~f:(fun event ->
-          Set.mem which_resolutions (Event.resolution event))
+        let%arr which_resolutions = which_resolutions in
+        List.filter_map (events t) ~f:(fun event ->
+          if Set.mem which_resolutions (Event.resolution event)
+          then Some (Event.id event, event)
+          else None)
+        |> Event_id.Map.of_alist_exn
       in
-      List.map events_in_view ~f:(fun event ->
-        let plot_div =
-          Node.div
-            ~attrs:[ Attr.id [%string "plot-%{Event.id event#Event_id}"]; Style.plot_div ]
-            []
-        in
-        render_event_row ~set_which_events ~query_box_which_events ~plot_div event)
+      let rows_by_id =
+        Bonsai.assoc
+          (module Event_id)
+          events_in_view
+          ~f:(fun event_id event graph ->
+            let div_id =
+              let%arr event_id = event_id in
+              [%string "plot-%{event_id#Event_id}"]
+            in
+            let plot_div =
+              plot_div_component
+                t
+                ~div_id
+                ~single_view:false
+                ~extra_attrs:[ Style.plot_div ]
+                event
+                selected_respondents
+                graph
+            in
+            let%arr div_id = div_id
+            and event = event
+            and plot_div = plot_div
+            and set_which_events = set_which_events
+            and query_box_which_events = query_box_which_events in
+            render_event_row
+              ~key:div_id
+              ~set_which_events
+              ~query_box_which_events
+              ~plot_div
+              event)
+          graph
+      in
+      let%arr rows_by_id = rows_by_id in
+      List.filter_map (events t) ~f:(fun event -> Map.find rows_by_id (Event.id event))
   in
   let selected_respondents_view =
     let%arr qb = query_box_which_respondents in
