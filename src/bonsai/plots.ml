@@ -287,6 +287,8 @@ let get_responses t event_id =
   |> Array.of_list
 ;;
 
+let format_prediction p = sprintf "%.10g" p
+
 let render_plots
       t
       (which_resolutions : Resolution.Option.Set.t)
@@ -338,7 +340,7 @@ let render_plots
                 ; text = Array.of_list (respondents t)
                 ; customdata =
                     Array.map responses ~f:(fun p ->
-                      let prediction = sprintf "%.2f" p in
+                      let prediction = format_prediction p in
                       Crystal_plotly.Data.Scatter.{ prediction })
                 ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
                 ; marker =
@@ -379,7 +381,7 @@ let render_plots
                 let entries = List.rev entries in
                 let count = List.length entries in
                 let hover_names = List.map entries ~f:fst |> String.concat ~sep:", " in
-                let prediction = sprintf "%.2f" p in
+                let prediction = format_prediction p in
                 List.mapi entries ~f:(fun i (_respondent, color_idx) ->
                   let ring_rank = Int.min (count - 1 - i) 4 in
                   let size = 10 + (ring_rank * 4) in

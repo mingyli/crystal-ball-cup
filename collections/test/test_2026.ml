@@ -123,9 +123,9 @@ let%expect_test _ =
     │    │ ed             │ , for chronic weight man │                │            │            │ (orforglipron), on April │
     │    │                │ agement.                 │                │            │            │  1, 2026.                │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 16 │ We record 10,0 │ The collective running d │ strava         │            │            │                          │
-    │    │ 00 miles run o │ istance recorded by all  │                │            │            │                          │
-    │    │ n Strava       │ participants on Strava i │                │            │            │                          │
+    │ 16 │ We record 10,0 │ The collective running d │ strava         │ No         │ 2026-12-15 │ Participants did not rec │
+    │    │ 00 miles run o │ istance recorded by all  │                │            │            │ ord very many miles on S │
+    │    │ n Strava       │ participants on Strava i │                │            │            │ trava in 2026.           │
     │    │                │ n 2026 is at least 10,00 │                │            │            │                          │
     │    │                │ 0 miles.                 │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
