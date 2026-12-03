@@ -148,7 +148,7 @@ let%expect_test _ =
     │    │                │ the country wins at the  │                │            │            │                          │
     │    │                │ 2026 Winter Olympics.    │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 20 │ Participants v │ The group takes a collec │ korea          │ Yes        │ 2026-12-02 │ Participants visited Sou │
+    │ 20 │ Participants v │ The group takes a collec │ korea          │ Yes        │ 2026-12-03 │ Participants visited Sou │
     │    │ isit Korea mor │ tive total of more than  │                │            │            │ th Korea seven times in  │
     │    │ e than six tim │ six round-trips to South │                │            │            │ 2026: Nimit, Kunal, and  │
     │    │ es             │  Korea in 2026.          │                │            │            │ Rachel each went once, a │

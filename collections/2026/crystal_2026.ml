@@ -146,7 +146,7 @@ let all =
         "Participants visit Korea more than six times"
         "The group takes a collective total of more than six round-trips to South Korea \
          in 2026."
-        "2026-12-02"
+        "2026-12-03"
         "Participants visited South Korea seven times in 2026: Nimit, Kunal, and Rachel \
          each went once, and Lillian went four times."
     ]
