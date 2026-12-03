@@ -233,162 +233,161 @@ let get_responses t event_id =
   |> Array.of_list
 ;;
 
+let render_event_plot t event ~div_id ~single_view (selected_respondents : string list) =
+  let responses = get_responses t (Event.id event) |> Array.map ~f:Probability.to_float in
+  let fill_color, line_color =
+    match Event.resolution event with
+    | Some Yes -> Colors.very_light_green, Colors.green
+    | Some No -> Colors.very_light_red, Colors.red
+    | None -> Colors.very_light_gray, Colors.gray
+  in
+  let plotly_data =
+    let violin : Crystal_plotly.Data.t =
+      Violin
+        { x = responses
+        ; type_ = "violin"
+        ; name = ""
+        ; orientation = "h"
+        ; hoverinfo = "none"
+        ; box = { visible = false }
+        ; meanline = { visible = true }
+        ; side = "positive"
+        ; fillcolor = fill_color
+        ; line = { color = line_color }
+        ; points = false
+        }
+    in
+    let scatters : Crystal_plotly.Data.t list =
+      match selected_respondents with
+      | [] ->
+        [ Scatter
+            { x = responses
+            ; y = Array.map responses ~f:(fun _ -> "")
+            ; type_ = "scatter"
+            ; mode = "markers"
+            ; text = Array.of_list (respondents t)
+            ; customdata =
+                Array.map responses ~f:(fun p ->
+                  let prediction = sprintf "%.2f" p in
+                  Crystal_plotly.Data.Scatter.{ prediction })
+            ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
+            ; marker =
+                { size = 10
+                ; color = Array.map responses ~f:(Fn.const Colors.very_light_gray)
+                }
+            ; fill = None
+            ; fillcolor = None
+            ; line = None
+            }
+        ]
+      | selected ->
+        let selected_points =
+          List.filter_mapi selected ~f:(fun color_idx respondent ->
+            let open Option.Let_syntax in
+            let%bind resp_data = Map.find t.responses_and_scores respondent in
+            let%map prob =
+              Map.find
+                (resp_data |> Responses_and_scores.responses |> Responses.probabilities)
+                (Event.id event)
+            in
+            respondent, color_idx, Probability.to_float prob)
+        in
+        let grouped_by_x =
+          List.fold
+            selected_points
+            ~init:Float.Map.empty
+            ~f:(fun acc (respondent, color_idx, p) ->
+              Map.add_multi acc ~key:p ~data:(respondent, color_idx))
+        in
+        (* Draw tied predictions as concentric rings (largest underneath,
+           smallest on top) so every participant's color stays visible, with
+           a combined hover label listing all tied participants. *)
+        let sized_traces =
+          Map.fold grouped_by_x ~init:[] ~f:(fun ~key:p ~data:entries acc ->
+            let entries = List.rev entries in
+            let count = List.length entries in
+            let hover_names = List.map entries ~f:fst |> String.concat ~sep:", " in
+            let prediction = sprintf "%.2f" p in
+            List.mapi entries ~f:(fun i (_respondent, color_idx) ->
+              let ring_rank = Int.min (count - 1 - i) 4 in
+              let size = 10 + (ring_rank * 4) in
+              let trace : Crystal_plotly.Data.t =
+                Scatter
+                  { x = [| p |]
+                  ; y = [| "" |]
+                  ; type_ = "scatter"
+                  ; mode = "markers"
+                  ; text = [| hover_names |]
+                  ; customdata = [| Crystal_plotly.Data.Scatter.{ prediction } |]
+                  ; hovertemplate =
+                      "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
+                  ; marker = { size; color = [| Colors.highlight_color color_idx |] }
+                  ; fill = None
+                  ; fillcolor = None
+                  ; line = None
+                  }
+              in
+              size, trace)
+            @ acc)
+        in
+        sized_traces
+        |> List.sort ~compare:(fun (s1, _) (s2, _) -> Int.compare s2 s1)
+        |> List.map ~f:snd
+    in
+    violin :: scatters
+  in
+  let layout : Crystal_plotly.Layout.t =
+    let layout_height, layout_margin =
+      if single_view
+      then 150, { Crystal_plotly.Layout.l = 20; r = 20; b = 20; t = 40 }
+      else 100, { Crystal_plotly.Layout.l = 20; r = 20; b = 20; t = 20 }
+    in
+    { title = { text = "" }
+    ; yaxis =
+        { autorange = None
+        ; automargin = None
+        ; tickfont = None
+        ; fixedrange = true
+        ; range = None
+        }
+    ; xaxis =
+        { title = ""
+        ; showticklabels = true
+        ; zeroline = false
+        ; fixedrange = true
+        ; range = Some [ Float 0.; Float 1. ]
+        ; tickvals = Some [ 0.; 0.25; 0.5; 0.75; 1. ]
+        ; ticktext = Some [ "0"; "0.25"; "0.5"; "0.75"; "1" ]
+        }
+    ; shapes = []
+    ; margin = layout_margin
+    ; height = layout_height
+    ; showlegend = false
+    }
+  in
+  render_plot div_id plotly_data layout
+;;
+
 let render_plots
       t
       (which_resolutions : Resolution.Option.Set.t)
       (which_events : Which_events.t)
       (selected_respondents : string list)
   =
-  let events_to_plot =
+  let events_to_plot, single_view =
     match which_events with
     | All ->
-      List.filter t.events ~f:(fun event ->
-        Set.mem which_resolutions (Event.resolution event))
-    | One event -> [ event ]
+      ( List.filter t.events ~f:(fun event ->
+          Set.mem which_resolutions (Event.resolution event))
+      , false )
+    | One event -> [ event ], true
   in
   let effects =
     List.map events_to_plot ~f:(fun event ->
-      let responses =
-        get_responses t (Event.id event) |> Array.map ~f:Probability.to_float
-      in
-      let fill_color, line_color =
-        match Event.resolution event with
-        | Some Yes -> Colors.very_light_green, Colors.green
-        | Some No -> Colors.very_light_red, Colors.red
-        | None -> Colors.very_light_gray, Colors.gray
-      in
-      let plotly_data =
-        let violin : Crystal_plotly.Data.t =
-          Violin
-            { x = responses
-            ; type_ = "violin"
-            ; name = ""
-            ; orientation = "h"
-            ; hoverinfo = "none"
-            ; box = { visible = false }
-            ; meanline = { visible = true }
-            ; side = "positive"
-            ; fillcolor = fill_color
-            ; line = { color = line_color }
-            ; points = false
-            }
-        in
-        let scatters : Crystal_plotly.Data.t list =
-          match selected_respondents with
-          | [] ->
-            [ Scatter
-                { x = responses
-                ; y = Array.map responses ~f:(fun _ -> "")
-                ; type_ = "scatter"
-                ; mode = "markers"
-                ; text = Array.of_list (respondents t)
-                ; customdata =
-                    Array.map responses ~f:(fun p ->
-                      let prediction = sprintf "%.2f" p in
-                      Crystal_plotly.Data.Scatter.{ prediction })
-                ; hovertemplate = "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
-                ; marker =
-                    { size = 10
-                    ; color = Array.map responses ~f:(Fn.const Colors.very_light_gray)
-                    }
-                ; fill = None
-                ; fillcolor = None
-                ; line = None
-                }
-            ]
-          | selected ->
-            let selected_points =
-              List.filter_mapi selected ~f:(fun color_idx respondent ->
-                let open Option.Let_syntax in
-                let%bind resp_data = Map.find t.responses_and_scores respondent in
-                let%map prob =
-                  Map.find
-                    (resp_data
-                     |> Responses_and_scores.responses
-                     |> Responses.probabilities)
-                    (Event.id event)
-                in
-                respondent, color_idx, Probability.to_float prob)
-            in
-            let grouped_by_x =
-              List.fold
-                selected_points
-                ~init:Float.Map.empty
-                ~f:(fun acc (respondent, color_idx, p) ->
-                  Map.add_multi acc ~key:p ~data:(respondent, color_idx))
-            in
-            (* Draw tied predictions as concentric rings (largest underneath,
-               smallest on top) so every participant's color stays visible, with
-               a combined hover label listing all tied participants. *)
-            let sized_traces =
-              Map.fold grouped_by_x ~init:[] ~f:(fun ~key:p ~data:entries acc ->
-                let entries = List.rev entries in
-                let count = List.length entries in
-                let hover_names = List.map entries ~f:fst |> String.concat ~sep:", " in
-                let prediction = sprintf "%.2f" p in
-                List.mapi entries ~f:(fun i (_respondent, color_idx) ->
-                  let ring_rank = Int.min (count - 1 - i) 4 in
-                  let size = 10 + (ring_rank * 4) in
-                  let trace : Crystal_plotly.Data.t =
-                    Scatter
-                      { x = [| p |]
-                      ; y = [| "" |]
-                      ; type_ = "scatter"
-                      ; mode = "markers"
-                      ; text = [| hover_names |]
-                      ; customdata = [| Crystal_plotly.Data.Scatter.{ prediction } |]
-                      ; hovertemplate =
-                          "<b>%{customdata.prediction}</b> %{text}<extra></extra>"
-                      ; marker = { size; color = [| Colors.highlight_color color_idx |] }
-                      ; fill = None
-                      ; fillcolor = None
-                      ; line = None
-                      }
-                  in
-                  size, trace)
-                @ acc)
-            in
-            sized_traces
-            |> List.sort ~compare:(fun (s1, _) (s2, _) -> Int.compare s2 s1)
-            |> List.map ~f:snd
-        in
-        violin :: scatters
-      in
-      let layout : Crystal_plotly.Layout.t =
-        let layout_height, layout_margin =
-          match which_events with
-          | All -> 100, { Crystal_plotly.Layout.l = 20; r = 20; b = 20; t = 20 }
-          | One _ -> 150, { Crystal_plotly.Layout.l = 20; r = 20; b = 20; t = 40 }
-        in
-        { title = { text = "" }
-        ; yaxis =
-            { autorange = None
-            ; automargin = None
-            ; tickfont = None
-            ; fixedrange = true
-            ; range = None
-            }
-        ; xaxis =
-            { title = ""
-            ; showticklabels = true
-            ; zeroline = false
-            ; fixedrange = true
-            ; range = Some [ Float 0.; Float 1. ]
-            ; tickvals = Some [ 0.; 0.25; 0.5; 0.75; 1. ]
-            ; ticktext = Some [ "0"; "0.25"; "0.5"; "0.75"; "1" ]
-            }
-        ; shapes = []
-        ; margin = layout_margin
-        ; height = layout_height
-        ; showlegend = false
-        }
-      in
       let div_id =
-        match which_events with
-        | All -> [%string "plot-%{Event.id event#Event_id}"]
-        | One _ -> "plot-single"
+        if single_view then "plot-single" else [%string "plot-%{Event.id event#Event_id}"]
       in
-      render_plot div_id plotly_data layout)
+      render_event_plot t event ~div_id ~single_view selected_respondents)
   in
   Effect.all_unit effects
 ;;
@@ -509,86 +508,129 @@ let component (t : t) graph =
       graph
   in
   let open Vdom in
+  let render_resolution_chip resolution =
+    let resolution_style =
+      {%css| background-color: %{Resolution.Option.accent_color resolution}; color: %{Resolution.Option.color resolution}; |}
+    in
+    Node.span
+      ~attrs:
+        [ {%css|
+          display: inline-block;
+          padding: 0.2em 0.6em;
+          border-radius: 1em;
+          font-size: 0.8em;
+          text-align: center;
+          white-space: nowrap;
+          vertical-align: middle;
+          line-height: 1;
+        |}
+        ; resolution_style
+        ]
+      [ Node.text (Resolution.Option.to_string resolution) ]
+  in
+  let render_outcome_details event =
+    match Event.outcome event with
+    | None ->
+      let border_color = Resolution.Option.color None in
+      Node.div
+        ~attrs:
+          [ {%css|
+            margin-top: 10px;
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-left: 4px solid %{border_color};
+            border-radius: 4px;
+          |}
+          ]
+        [ Node.div
+            ~attrs:
+              [ {%css|
+                font-weight: bold;
+                display: flex;
+                align-items: center;
+                gap: 0.4em;
+              |}
+              ]
+            [ render_resolution_chip None; Node.text "resolution" ]
+        ]
+    | Some outcome ->
+      let resolution = Outcome.resolution outcome in
+      let border_color = Resolution.color resolution in
+      Node.div
+        ~attrs:
+          [ {%css|
+            margin-top: 10px;
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-left: 4px solid %{border_color};
+            border-radius: 4px;
+          |}
+          ]
+        [ Node.div
+            ~attrs:
+              [ {%css|
+                font-weight: bold;
+                margin-bottom: 4px;
+                display: flex;
+                align-items: center;
+                gap: 0.4em;
+              |}
+              ]
+            [ Node.text "Resolved"
+            ; render_resolution_chip (Some resolution)
+            ; Node.text [%string "on %{Outcome.date outcome#Date}"]
+            ]
+        ; Node.div [ Node.text (Outcome.explanation outcome) ]
+        ]
+  in
+  let render_event_row ?key ~set_which_events ~query_box_which_events ~plot_div event =
+    let resolution = Event.resolution event in
+    let resolution_hover_style =
+      {%css|
+        &:hover {
+          background-color: %{Resolution.Option.accent_color resolution};
+          color: %{Resolution.Option.color resolution};
+        }
+
+        &:active {
+          background-color: %{Resolution.Option.color resolution};
+          color: %{Colors.white};
+        }
+        |}
+    in
+    Node.div
+      ?key
+      ~attrs:[ Style.plots_container ]
+      [ Node.div
+          ~attrs:[ Style.resolution_chip_wrapper ]
+          [ render_resolution_chip resolution ]
+      ; Node.a
+          ~attrs:
+            [ {%css|
+                font-size: 0.8em;
+                color: %{Colors.black};
+                text-decoration: underline;
+                cursor: pointer;
+                padding: 0.2em;
+              |}
+            ; resolution_hover_style
+            ; Attr.href "#"
+            ; Attr.on_click (fun dom_event ->
+                Dom.preventDefault dom_event;
+                Effect.all_unit
+                  [ set_which_events (Which_events.One event)
+                  ; Query_box.set_query query_box_which_events (Event.short event)
+                  ])
+            ]
+          [ Node.text (Event.short event) ]
+      ; plot_div
+      ]
+  in
   let plots =
     let%arr which_events = which_events
     and set_which_events = set_which_events
     and query_box_which_events = query_box_which_events
     and which_resolutions = which_resolutions in
-    let render_resolution_chip resolution =
-      let resolution_style =
-        {%css| background-color: %{Resolution.Option.accent_color resolution}; color: %{Resolution.Option.color resolution}; |}
-      in
-      Node.span
-        ~attrs:
-          [ {%css|
-            display: inline-block;
-            padding: 0.2em 0.6em;
-            border-radius: 1em;
-            font-size: 0.8em;
-            text-align: center;
-            white-space: nowrap;
-            vertical-align: middle;
-            line-height: 1;
-          |}
-          ; resolution_style
-          ]
-        [ Node.text (Resolution.Option.to_string resolution) ]
-    in
-    let render_outcome_details event =
-      match Event.outcome event with
-      | None ->
-        let border_color = Resolution.Option.color None in
-        Node.div
-          ~attrs:
-            [ {%css|
-              margin-top: 10px;
-              margin-bottom: 10px;
-              padding: 8px 12px;
-              border-left: 4px solid %{border_color};
-              border-radius: 4px;
-            |}
-            ]
-          [ Node.div
-              ~attrs:
-                [ {%css|
-                  font-weight: bold;
-                  display: flex;
-                  align-items: center;
-                  gap: 0.4em;
-                |}
-                ]
-              [ render_resolution_chip None; Node.text "resolution" ]
-          ]
-      | Some outcome ->
-        let resolution = Outcome.resolution outcome in
-        let border_color = Resolution.color resolution in
-        Node.div
-          ~attrs:
-            [ {%css|
-              margin-top: 10px;
-              margin-bottom: 10px;
-              padding: 8px 12px;
-              border-left: 4px solid %{border_color};
-              border-radius: 4px;
-            |}
-            ]
-          [ Node.div
-              ~attrs:
-                [ {%css|
-                  font-weight: bold;
-                  margin-bottom: 4px;
-                  display: flex;
-                  align-items: center;
-                  gap: 0.4em;
-                |}
-                ]
-              [ Node.text "Resolved"
-              ; render_resolution_chip (Some resolution)
-              ; Node.text [%string "on %{Outcome.date outcome#Date}"]
-              ]
-          ; Node.div [ Node.text (Outcome.explanation outcome) ]
-          ]
-    in
     (* Note: Virtual DOM diffing matches children by index position between views
        and events. The outer container in both `All` and `One` views must maintain
        the plot div as the third child (index 2). Any additional content in `One`
@@ -613,49 +655,12 @@ let component (t : t) graph =
           Set.mem which_resolutions (Event.resolution event))
       in
       List.map events_in_view ~f:(fun event ->
-        let resolution = Event.resolution event in
-        let resolution_hover_style =
-          {%css|
-            &:hover {
-              background-color: %{Resolution.Option.accent_color resolution};
-              color: %{Resolution.Option.color resolution};
-            }
-
-            &:active {
-              background-color: %{Resolution.Option.color resolution};
-              color: %{Colors.white};
-            }
-            |}
+        let plot_div =
+          Node.div
+            ~attrs:[ Attr.id [%string "plot-%{Event.id event#Event_id}"]; Style.plot_div ]
+            []
         in
-        Node.div
-          ~attrs:[ Style.plots_container ]
-          [ Node.div
-              ~attrs:[ Style.resolution_chip_wrapper ]
-              [ render_resolution_chip resolution ]
-          ; Node.a
-              ~attrs:
-                [ {%css|
-                    font-size: 0.8em;
-                    color: %{Colors.black};
-                    text-decoration: underline;
-                    cursor: pointer;
-                    padding: 0.2em;
-                  |}
-                ; resolution_hover_style
-                ; Attr.href "#"
-                ; Attr.on_click (fun dom_event ->
-                    Dom.preventDefault dom_event;
-                    Effect.all_unit
-                      [ set_which_events (One event)
-                      ; Query_box.set_query query_box_which_events (Event.short event)
-                      ])
-                ]
-              [ Node.text (Event.short event) ]
-          ; Node.div
-              ~attrs:
-                [ Attr.id [%string "plot-%{Event.id event#Event_id}"]; Style.plot_div ]
-              []
-          ])
+        render_event_row ~set_which_events ~query_box_which_events ~plot_div event)
   in
   let selected_respondents_view =
     let%arr qb = query_box_which_respondents in
