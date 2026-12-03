@@ -141,11 +141,14 @@ let all =
          number of gold medals the country wins at the 2026 Winter Olympics."
         "2026-02-22"
         "USA won twelve gold medals and twelve silver medals."
-    ; pending
+    ; yes
         "korea"
         "Participants visit Korea more than six times"
         "The group takes a collective total of more than six round-trips to South Korea \
          in 2026."
+        "2026-12-02"
+        "Participants visited South Korea seven times in 2026: Nimit, Kunal, and Rachel \
+         each went once, and Lillian went four times."
     ]
 ;;
 
