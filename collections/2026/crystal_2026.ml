@@ -118,11 +118,13 @@ let all =
         "2026-04-01"
         "The FDA approved Eli Lilly's once-daily oral weight-loss pill, Foundayo \
          (orforglipron), on April 1, 2026."
-    ; pending
+    ; no
         "strava"
         "We record 10,000 miles run on Strava"
         "The collective running distance recorded by all participants on Strava in 2026 \
          is at least 10,000 miles."
+        "2026-12-15"
+        "Participants did not record very many miles on Strava in 2026."
     ; no
         "semiquincentennial"
         "The US President attends the 250th anniversary"
