@@ -200,9 +200,9 @@ let component ~start_date ~end_date events scores graph =
            in
            let layout =
              let y_range =
-               let upper_bound = max_finite_score *. 1.1 in
-               let lower_bound = min_finite_score *. 1.1 in
-               [ lower_bound; upper_bound ]
+               if Float.equal min_finite_score max_finite_score
+               then None
+               else Some [ min_finite_score *. 1.1; max_finite_score *. 1.1 ]
              in
              let xaxis : Crystal_plotly.Layout.xaxis =
                let range =
@@ -230,7 +230,7 @@ let component ~start_date ~end_date events scores graph =
                ; automargin = None
                ; tickfont = None
                ; fixedrange = false
-               ; range = Some y_range
+               ; range = y_range
                }
              in
              let layout : Crystal_plotly.Layout.t =
