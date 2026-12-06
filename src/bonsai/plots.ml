@@ -94,6 +94,11 @@ module Style =
         padding: 0 0.5rem;
       }
 
+      .event-search-wrapper {
+        position: relative;
+        width: 100%;
+      }
+
       @media (max-width: 768px) {
         .plots-container {
           display: flex;
@@ -173,6 +178,49 @@ let query_box_base_input_attrs ~placeholder_text =
   ]
 ;;
 
+let back_to_all_button_attr =
+  {%css|
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background-color: %{Colors.white};
+    border: 1px solid %{Colors.gray};
+    border-radius: 6px;
+    padding: 0.35rem 0.7rem;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 600;
+    color: %{Colors.black};
+    cursor: pointer;
+    width: fit-content;
+
+    &:hover {
+      background-color: %{Colors.light_gray};
+    }
+  |}
+;;
+
+let event_search_clear_attr =
+  {%css|
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    padding: 0 0.25rem;
+    margin: 0;
+    cursor: pointer;
+    font-size: 1em;
+    line-height: 1;
+    color: %{Colors.dark_gray};
+
+    &:hover {
+      color: %{Colors.black};
+    }
+  |}
+;;
+
 let create_query_box
       (type a cmp)
       (module M : Bonsai.Comparator with type t = a and type comparator_witness = cmp)
@@ -182,22 +230,28 @@ let create_query_box
       ~items
       graph
   =
-  Query_box.stringable
-    ~filter_strategy:Fuzzy_search_and_score
-    ~on_select:set_state
-    ~selected_item_attr:(return query_box_selected_item_attr)
-    ~extra_list_container_attr:(return query_box_list_container_attr)
-    ~extra_input_attr:
-      (let%arr set_state = set_state in
-       Vdom.Attr.many
-         (query_box_base_input_attrs ~placeholder_text
-          @ [ Vdom.Attr.on_change (fun _event value ->
-                if String.is_empty value then set_state default_value else Effect.Ignore)
-            ]))
-    ~extra_attr:(return Style.query_box_item)
-    ~modify_input_on_select:(return `Autocomplete)
-    (module M)
-    items
+  Bonsai.with_model_resetter
+    ~f:(fun graph ->
+      Query_box.stringable
+        ~filter_strategy:Fuzzy_search_and_score
+        ~on_select:set_state
+        ~selected_item_attr:(return query_box_selected_item_attr)
+        ~extra_list_container_attr:(return query_box_list_container_attr)
+        ~extra_input_attr:
+          (let%arr set_state = set_state in
+           Vdom.Attr.many
+             (query_box_base_input_attrs ~placeholder_text
+              @ [ {%css| padding-right: 1.6rem; |}
+                ; Vdom.Attr.on_change (fun _event value ->
+                    if String.is_empty value
+                    then set_state default_value
+                    else Effect.Ignore)
+                ]))
+        ~extra_attr:(return Style.query_box_item)
+        ~modify_input_on_select:(return `Autocomplete)
+        (module M)
+        items
+        graph)
     graph
 ;;
 
@@ -401,7 +455,7 @@ let component (t : t) graph =
   let checkboxes_which_resolutions =
     create_resolutions_checkboxes which_resolutions set_which_resolutions graph
   in
-  let query_box_which_events =
+  let query_box_which_events, reset_query_box_which_events =
     create_query_box
       (module Which_events)
       ~set_state:set_which_events
@@ -513,6 +567,7 @@ let component (t : t) graph =
     let%arr which_events = which_events
     and set_which_events = set_which_events
     and query_box_which_events = query_box_which_events
+    and reset_query_box_which_events = reset_query_box_which_events
     and which_resolutions = which_resolutions in
     let render_resolution_chip resolution =
       let resolution_style =
@@ -647,6 +702,7 @@ let component (t : t) graph =
                     Dom.preventDefault dom_event;
                     Effect.all_unit
                       [ set_which_events (One event)
+                      ; reset_query_box_which_events
                       ; Query_box.set_query query_box_which_events (Event.short event)
                       ])
                 ]
@@ -692,15 +748,56 @@ let component (t : t) graph =
         (Query_box_multi.pills qb @ clear_button)
   in
   let%arr plots = plots
+  and which_events = which_events
+  and set_which_events = set_which_events
   and query_box_which_events = query_box_which_events
+  and reset_query_box_which_events = reset_query_box_which_events
   and query_box_which_respondents = query_box_which_respondents
   and checkboxes_which_resolutions = checkboxes_which_resolutions
   and selected_respondents_view = selected_respondents_view in
+  let return_to_all =
+    Effect.all_unit [ set_which_events All; reset_query_box_which_events ]
+  in
+  let left_control =
+    match which_events with
+    | All -> Form.view checkboxes_which_resolutions
+    | One _ ->
+      Node.div
+        ~attrs:[ Style.query_box_item; {%css| display: flex; align-items: center; |} ]
+        [ Node.button
+            ~attrs:
+              [ back_to_all_button_attr
+              ; Attr.type_ "button"
+              ; Attr.on_click (fun _ -> return_to_all)
+              ]
+            [ Node.text "← All events" ]
+        ]
+  in
+  let event_search_view =
+    let clear_button =
+      match which_events with
+      | All -> []
+      | One _ ->
+        [ Node.button
+            ~attrs:
+              [ event_search_clear_attr
+              ; Attr.type_ "button"
+              ; Attr.title "Return to all events"
+              ; Attr.create "aria-label" "Return to all events"
+              ; Attr.on_click (fun _ -> return_to_all)
+              ]
+            [ Node.text "×" ]
+        ]
+    in
+    Node.div
+      ~attrs:[ Style.event_search_wrapper ]
+      (Query_box.view query_box_which_events :: clear_button)
+  in
   Node.div
     [ Node.div
         ~attrs:[ Style.query_box_container ]
-        [ Form.view checkboxes_which_resolutions
-        ; Query_box.view query_box_which_events
+        [ left_control
+        ; event_search_view
         ; Query_box_multi.input_view query_box_which_respondents
         ]
     ; selected_respondents_view
