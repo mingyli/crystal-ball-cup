@@ -5,12 +5,6 @@ open Bonsai_web.Cont
 open Crystal
 open Crystal_bonsai
 
-let responses_and_scores =
-  [%blob "./etc/2025/responses_and_scores.sexp"]
-  |> Sexp.of_string
-  |> [%of_sexp: Responses_and_scores.t String.Map.t]
-;;
-
 let writeup ~db graph =
   let open Vdom in
   let%sub explorer_least_surprising =
@@ -249,7 +243,12 @@ LIMIT 3|}
     ]
 ;;
 
-let all graph =
+let component graph =
+  let responses_and_scores =
+    [%blob "./etc/2025/responses_and_scores.sexp"]
+    |> Sexp.of_string
+    |> [%of_sexp: Responses_and_scores.t String.Map.t]
+  in
   let db = Explorer.load_db ~db_path:"./crystal.db" graph in
   let plots = Plots.create ~events:Crystal_2025.all ~responses_and_scores in
   let scores = Map.map responses_and_scores ~f:Responses_and_scores.scores in
@@ -290,5 +289,3 @@ WHERE
     ; explorer
     ]
 ;;
-
-let () = Bonsai_web.Start.start ~bind_to_element_with_id:"app" all

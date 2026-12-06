@@ -30,29 +30,9 @@
    -o
    %{target})))
 
-(executable
- (name main)
- (modes js)
- (promote)
- (libraries
-  core
-  crystal
-  crystal_2025
-  crystal_plotly
-  crystal_sqljs
-  crystal_bonsai
-  bonsai
-  bonsai.web
-  bonsai.web_ui_multi_select
-  bonsai.web_ui_form
-  promise_jsoo
-  js_of_ocaml)
+(library
+ (name page_2025)
+ (libraries core crystal crystal_2025 crystal_bonsai bonsai bonsai.web)
  (preprocessor_deps %{project_root}/etc/2025/responses_and_scores.sexp)
  (preprocess
-  (pps
-   ppx_jane
-   ppx_css
-   ppx_typed_fields
-   ppx_blob
-   bonsai.ppx_bonsai
-   js_of_ocaml-ppx)))
+  (pps ppx_jane ppx_css ppx_blob bonsai.ppx_bonsai)))

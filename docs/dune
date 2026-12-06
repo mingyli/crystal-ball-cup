@@ -16,3 +16,12 @@
    index.md
    -o
    %{target})))
+
+(executable
+ (name app)
+ (modes js)
+ (promote
+  (only app.bc.js))
+ (libraries core page_2025 page_2026 page_2027 bonsai bonsai.web js_of_ocaml)
+ (preprocess
+  (pps ppx_jane bonsai.ppx_bonsai js_of_ocaml-ppx)))
