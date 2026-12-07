@@ -2,11 +2,12 @@
 
 ## Format
 
-You will be presented with a series of hypothetical events. For each event, you will have
-one minute to submit a probability $p \in [0, 1]$ that the event occurs before the end
-of 2027.
+You will be presented with a series of hypothetical events. For each event, you
+will have one minute to submit a probability $p \in [0, 1]$ that the event
+occurs before the end of 2027.
 
-You may not consult external resources or collude to affect the outcome of any event.
+You may not consult external resources. You may not collude with other
+participants to affect the outcome of any event.
 
 ## Scoring
 
@@ -16,7 +17,7 @@ for a submitted probability $p$ is given by the logarithmic scoring rule:
 $$
 \mathsf{score}(p) =
 \begin{cases}
-\ln p - \ln 0.5 & \text{if the event occurred} \\
+\ln p - \ln 0.5 & \text{if the event occurs} \\
 \ln (1 - p) - \ln 0.5 & \text{otherwise}
 \end{cases}
 $$
@@ -34,18 +35,22 @@ $$
       colormap/viridis
     ]
     \addplot[thick, color of colormap={800}] {ln(x) - ln(0.5)};
-    \addlegendentry{Event occurred}
+    \addlegendentry{Event occurs}
 
     \addplot[thick, color of colormap={200}] {ln(1-x) - ln(0.5)};
-    \addlegendentry{Event did not occur}
+    \addlegendentry{Event does not occur}
   \end{axis}
 \end{tikzpicture}
 \end{center}
 
-## Punishment
+## Prize and Punishment
 
-The participant who finishes in last place must cover this year's hosting costs and help
-emcee the 2028 Crystal Ball Cup.
+The participant who finishes in first place wins the Crystal Ball and holds it
+until the following year's winner is decided. The winner also helps me curate
+events for the 2028 Crystal Ball Cup.
+
+The participant who finishes in last place must cover this year's hosting costs.
+The loser also helps me emcee the 2028 Crystal Ball Cup.
 
 ## 
 

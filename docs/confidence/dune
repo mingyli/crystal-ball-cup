@@ -1,0 +1,18 @@
+(rule
+ (target index.html)
+ (deps index.md ../style.css ../head.html)
+ (mode promote)
+ (action
+  (run
+   pandoc
+   -s
+   -t
+   html5
+   --mathjax
+   --css
+   ../style.css
+   -H
+   ../head.html
+   index.md
+   -o
+   %{target})))
