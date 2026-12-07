@@ -98,10 +98,13 @@ let all =
         "lebron"
         "LeBron James retires"
         "LeBron James announces his retirement from professional basketball."
-    ; pending
+    ; yes
         "guggenheim"
         "The Guggenheim Abu Dhabi opens"
         "The Guggenheim Abu Dhabi museum officially opens its doors to the public."
+        "2026-12-11"
+        "The Guggenheim Abu Dhabi museum officially opened to the public on December 11, \
+         2026."
     ; no
         "oscars"
         "Oscars Best Picture is a streaming movie"
