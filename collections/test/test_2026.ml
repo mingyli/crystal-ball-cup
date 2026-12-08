@@ -68,13 +68,13 @@ let%expect_test _ =
     │    │                │  higher) of listeners fo │                │            │            │ at and Fetty Wap.        │
     │    │                │ r a specific artist.     │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 6  │ Avengers: Doom │ The film Avengers: Dooms │ avengers       │            │            │                          │
-    │    │ sday opens to  │ day earns more than $250 │                │            │            │                          │
+    │ 6  │ Avengers: Doom │ The film Avengers: Dooms │ avengers       │ Yes        │ 2026-12-21 │ Simulated (opening weeke │
+    │    │ sday opens to  │ day earns more than $250 │                │            │            │ nd Dec 18-20, 2026).     │
     │    │ $250M Domestic │  million at the domestic │                │            │            │                          │
     │    │                │  box office in its openi │                │            │            │                          │
     │    │                │ ng weekend.              │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 7  │ The U.S. econo │ The National Bureau of E │ recession      │            │            │                          │
+    │ 7  │ The U.S. econo │ The National Bureau of E │ recession      │ No         │ 2026-12-31 │ Simulated.               │
     │    │ my enters a re │ conomic Research declare │                │            │            │                          │
     │    │ cession        │ s a recession.           │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
@@ -97,11 +97,11 @@ let%expect_test _ =
     │    │                │ ary service.             │                │            │            │  in Seoul on March 21, 2 │
     │    │                │                          │                │            │            │ 026.                     │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 11 │ The President  │ The House of Representat │ impeach        │            │            │                          │
+    │ 11 │ The President  │ The House of Representat │ impeach        │ No         │ 2026-12-31 │ Simulated.               │
     │    │ is impeached   │ ives votes to impeach th │                │            │            │                          │
     │    │                │ e President.             │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 12 │ LeBron James r │ LeBron James announces h │ lebron         │            │            │                          │
+    │ 12 │ LeBron James r │ LeBron James announces h │ lebron         │ No         │ 2026-12-31 │ Simulated.               │
     │    │ etires         │ is retirement from profe │                │            │            │                          │
     │    │                │ ssional basketball.      │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
@@ -123,7 +123,7 @@ let%expect_test _ =
     │    │ ed             │ , for chronic weight man │                │            │            │ (orforglipron), on April │
     │    │                │ agement.                 │                │            │            │  1, 2026.                │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 16 │ We record 10,0 │ The collective running d │ strava         │            │            │                          │
+    │ 16 │ We record 10,0 │ The collective running d │ strava         │ No         │ 2026-12-31 │ Simulated.               │
     │    │ 00 miles run o │ istance recorded by all  │                │            │            │                          │
     │    │ n Strava       │ participants on Strava i │                │            │            │                          │
     │    │                │ n 2026 is at least 10,00 │                │            │            │                          │
@@ -136,7 +136,7 @@ let%expect_test _ =
     │    │                │  Independence Hall in Ph │                │            │            │                          │
     │    │                │ iladelphia.              │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 18 │ A release date │ George R. R. Martin anno │ game of throne │            │            │                          │
+    │ 18 │ A release date │ George R. R. Martin anno │ game of throne │ No         │ 2026-12-31 │ Simulated.               │
     │    │  for The Winds │ unces the release date f │ s              │            │            │                          │
     │    │  of Winter is  │ or The Winds of Winter.  │                │            │            │                          │
     │    │ announced      │                          │                │            │            │                          │

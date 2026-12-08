@@ -4,7 +4,6 @@ open Crystal
 let name = "2026"
 
 let all =
-  let pending label short precise = Event.create ~short ~precise ~label ~outcome:None in
   let yes label short precise date explanation =
     Event.create
       ~label
@@ -59,15 +58,19 @@ let all =
         "2026-12-02"
         "Some participants were Top 0.05% stans in their Spotify Wrapped. Sambhav was a \
          top fan for Mallrat and Fetty Wap."
-    ; pending
+    ; yes
         "avengers"
         "Avengers: Doomsday opens to $250M Domestic"
         "The film Avengers: Doomsday earns more than $250 million at the domestic box \
          office in its opening weekend."
-    ; pending
+        "2026-12-21"
+        "Simulated (opening weekend Dec 18-20, 2026)."
+    ; no
         "recession"
         "The U.S. economy enters a recession"
         "The National Bureau of Economic Research declares a recession."
+        "2026-12-31"
+        "Simulated."
     ; yes
         "jesus"
         "The Sagrada Família completes the \"Jesus Tower\""
@@ -90,14 +93,18 @@ let all =
         "2026-03-21"
         "BTS returned as a full group with a globally streamed concert on Netflix from \
          Gwanghwamun Square in Seoul on March 21, 2026."
-    ; pending
+    ; no
         "impeach"
         "The President is impeached"
         "The House of Representatives votes to impeach the President."
-    ; pending
+        "2026-12-31"
+        "Simulated."
+    ; no
         "lebron"
         "LeBron James retires"
         "LeBron James announces his retirement from professional basketball."
+        "2026-12-31"
+        "Simulated."
     ; yes
         "guggenheim"
         "The Guggenheim Abu Dhabi opens"
@@ -121,11 +128,13 @@ let all =
         "2026-04-01"
         "The FDA approved Eli Lilly's once-daily oral weight-loss pill, Foundayo \
          (orforglipron), on April 1, 2026."
-    ; pending
+    ; no
         "strava"
         "We record 10,000 miles run on Strava"
         "The collective running distance recorded by all participants on Strava in 2026 \
          is at least 10,000 miles."
+        "2026-12-31"
+        "Simulated."
     ; no
         "semiquincentennial"
         "The US President attends the 250th anniversary"
@@ -133,10 +142,12 @@ let all =
          delivers a speech at Independence Hall in Philadelphia."
         "2026-07-04"
         "The President gave a speech in Washington D.C. instead."
-    ; pending
+    ; no
         "game of thrones"
         "A release date for The Winds of Winter is announced"
         "George R. R. Martin announces the release date for The Winds of Winter."
+        "2026-12-31"
+        "Simulated."
     ; no
         "medals"
         "USA wins more silver medals than gold medals"
