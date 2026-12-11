@@ -105,10 +105,10 @@ let%expect_test _ =
     │    │ etires         │ is retirement from profe │                │            │            │                          │
     │    │                │ ssional basketball.      │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 13 │ The Guggenheim │ The Guggenheim Abu Dhabi │ guggenheim     │            │            │                          │
-    │    │  Abu Dhabi ope │  museum officially opens │                │            │            │                          │
-    │    │ ns             │  its doors to the public │                │            │            │                          │
-    │    │                │ .                        │                │            │            │                          │
+    │ 13 │ The Guggenheim │ The Guggenheim Abu Dhabi │ guggenheim     │ Yes        │ 2026-12-11 │ The Guggenheim Abu Dhabi │
+    │    │  Abu Dhabi ope │  museum officially opens │                │            │            │  museum officially opene │
+    │    │ ns             │  its doors to the public │                │            │            │ d to the public on Decem │
+    │    │                │ .                        │                │            │            │ ber 11, 2026.            │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
     │ 14 │ Oscars Best Pi │ The winner of Best Pictu │ oscars         │ No         │ 2026-03-15 │ The Best Picture winner, │
     │    │ cture is a str │ re at the 98th Academy A │                │            │            │  One Battle After Anothe │
