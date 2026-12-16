@@ -68,11 +68,11 @@ let%expect_test _ =
     │    │                │  higher) of listeners fo │                │            │            │ at and Fetty Wap.        │
     │    │                │ r a specific artist.     │                │            │            │                          │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
-    │ 6  │ Avengers: Doom │ The film Avengers: Dooms │ avengers       │            │            │                          │
-    │    │ sday opens to  │ day earns more than $250 │                │            │            │                          │
-    │    │ $250M Domestic │  million at the domestic │                │            │            │                          │
-    │    │                │  box office in its openi │                │            │            │                          │
-    │    │                │ ng weekend.              │                │            │            │                          │
+    │ 6  │ Avengers: Doom │ The film Avengers: Dooms │ avengers       │ Yes        │ 2026-12-21 │ Avengers: Doomsday earne │
+    │    │ sday opens to  │ day earns more than $250 │                │            │            │ d more than $250 million │
+    │    │ $250M Domestic │  million at the domestic │                │            │            │  at the domestic box off │
+    │    │                │  box office in its openi │                │            │            │ ice in its opening weeke │
+    │    │                │ ng weekend.              │                │            │            │ nd.                      │
     ├────┼────────────────┼──────────────────────────┼────────────────┼────────────┼────────────┼──────────────────────────┤
     │ 7  │ The U.S. econo │ The National Bureau of E │ recession      │            │            │                          │
     │    │ my enters a re │ conomic Research declare │                │            │            │                          │
