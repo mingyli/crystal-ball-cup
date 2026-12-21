@@ -59,11 +59,14 @@ let all =
         "2026-12-02"
         "Some participants were Top 0.05% stans in their Spotify Wrapped. Sambhav was a \
          top fan for Mallrat and Fetty Wap."
-    ; pending
+    ; yes
         "avengers"
         "Avengers: Doomsday opens to $250M Domestic"
         "The film Avengers: Doomsday earns more than $250 million at the domestic box \
          office in its opening weekend."
+        "2026-12-21"
+        "Avengers: Doomsday earned more than $250 million at the domestic box office in \
+         its opening weekend."
     ; pending
         "recession"
         "The U.S. economy enters a recession"
